@@ -64,15 +64,17 @@ public class AlgoritmoDMP {
 
         log.secao("1 · Pré-processamento");
         log.info("Grafo simples: V = " + v + " vértices, E = " + e + " arestas, "
-                + c + " componente(s) conexo(s).");
+                + (c == 1 ? "1 parte conexa." : c + " partes conexas."));
         log.info("Limpeza da entrada: " + g.lacosIgnorados() + " laço(s) e "
                 + g.paralelasIgnoradas() + " aresta(s) paralela(s) ignorados.");
         int cruzIngenuo = Layout.cruzamentos(g, Layout.circular(g)).size();
         registrar(Passo.Tipo.INFO, "Grafo de entrada", List.of(
-                "Vértices = componentes (V = " + v + "); arestas = trilhas (E = " + e + "); "
-                        + c + " componente(s) conexo(s).",
-                "Neste desenho ingênuo (vértices em círculo) há " + cruzIngenuo + " cruzamento(s). "
-                        + "Isso NÃO decide nada: um desenho melhor pode existir. Quem decide é o algoritmo."),
+                "Cada vértice é um componente eletrônico (V = " + v + ") e cada aresta é uma trilha (E = " + e
+                        + "). O grafo tem " + (c == 1 ? "1 parte conexa." : c + " partes conexas."),
+                "Neste desenho ingênuo, com os vértices dispostos em círculo, há "
+                        + (cruzIngenuo == 1 ? "1 cruzamento" : cruzIngenuo + " cruzamentos") + ". "
+                        + "Isso não decide nada: pode existir outro desenho sem cruzamentos. "
+                        + "Quem decide é o algoritmo."),
                 g, null, null, 0, null, true, null);
 
         if (v < 3) {
@@ -86,7 +88,8 @@ public class AlgoritmoDMP {
         registrar(Passo.Tipo.INFO, "Filtro de Euler", List.of(filtro.mensagem()),
                 g, null, null, 0, null, false, null);
         if (!filtro.aprovado()) {
-            return finalizar(false, Etapa.FILTRO_EULER, g, c, List.of(), filtro.mensagem());
+            return finalizar(false, Etapa.FILTRO_EULER, g, c, List.of(),
+                    filtro.mensagem().replaceFirst("^Rejeitado: ", ""));
         }
 
         List<String> facesFinais = new ArrayList<>();
@@ -134,7 +137,7 @@ public class AlgoritmoDMP {
                     + " + 1 = " + (e - v + c + 1) + " faces no total.");
         }
         return finalizar(true, temCiclo ? Etapa.DMP : Etapa.ACICLICO, g, c, facesFinais,
-                temCiclo ? "O DMP desenhou todos os blocos no plano sem nenhum cruzamento."
+                temCiclo ? "O DMP encaixou todos os fragmentos no plano, sem nenhum cruzamento."
                         : "É uma floresta (sem ciclos): basta desenhar os segmentos.");
     }
 
@@ -153,11 +156,12 @@ public class AlgoritmoDMP {
         int limite = 3 * v - 6;
         if (e > limite) {
             return new ResultadoFiltro(true, false, e, limite,
-                    "REJEITADO: E = " + e + " > 3V - 6 = " + limite + " (V = " + v + "). "
-                            + "Grafo planar simples nunca tem tantas arestas.");
+                    "Rejeitado: E = " + e + " > 3V − 6 = 3·" + v + " − 6 = " + limite + ". "
+                            + "Um grafo planar simples nunca tem tantas arestas.");
         }
         return new ResultadoFiltro(true, true, e, limite,
-                "Passou: E = " + e + " ≤ 3V − 6 = " + limite + ". (Condição só NECESSÁRIA: o DMP ainda decide.)");
+                "Passou: E = " + e + " ≤ 3V − 6 = 3·" + v + " − 6 = " + limite
+                        + ". Essa condição é apenas necessária: o DMP ainda precisa decidir.");
     }
 
     // ------------------------------------------------------------------------------------
@@ -341,9 +345,9 @@ public class AlgoritmoDMP {
         log.info("Ciclo inicial (DFS): " + String.join("-", nomes(b, ciclo)));
         log.info("H começa com 2 faces de mesmo contorno: F1 (interna) e F2 (externa).");
         registrar(Passo.Tipo.CICLO, "Ciclo inicial", List.of(
-                "A busca em profundidade (DFS) achou o ciclo " + String.join("-", nomes(b, ciclo)) + ".",
-                "H começa só com ele e tem 2 faces: F1 (dentro do ciclo) e F2 (fora). "
-                        + "O resto do grafo são fragmentos a encaixar."),
+                "A busca em profundidade (DFS) encontrou o ciclo " + String.join("-", nomes(b, ciclo)) + ".",
+                "H começa apenas com esse ciclo e tem 2 faces: F1 (dentro) e F2 (fora). "
+                        + "O restante do grafo vira fragmentos, que serão encaixados um a um."),
                 b, h, null, 0, null, false, null);
 
         int rodada = 0;
@@ -372,9 +376,9 @@ public class AlgoritmoDMP {
                     log.linha("  └─ ✘ BLOQUEIO: " + motivo);
                     registrar(Passo.Tipo.BLOQUEIO, "Rodada " + rodada + ": BLOQUEIO", List.of(
                             "O fragmento " + fr.id() + " (contatos " + b.nomesDe(fr.contatos()) + ") tem 0 faces admissíveis.",
-                            "Nenhuma face de H contém TODOS os contatos dele, então ele não cabe em lugar nenhum "
+                            "Nenhuma face de H contém TODOS os contatos dele. Logo, ele não cabe em lugar nenhum "
                                     + "sem cruzar trilhas.",
-                            "Conclusão: o grafo contém uma subdivisão de K5 ou K3,3 → NÃO PLANAR."),
+                            "Conclusão: o grafo contém uma subdivisão de K5 ou K3,3 (Kuratowski) → NÃO PLANAR."),
                             b, h, frs, fr.id(), null, false, null);
                     return new ResultadoBloco(false, motivo, List.of());
                 }
@@ -395,10 +399,16 @@ public class AlgoritmoDMP {
             log.linha("  │");
             log.linha("  │  ➜ Fragmento " + escolhido.id() + " (menos faces admissíveis) · " + decisao);
             log.linha("  │  ➜ Caminho inserido: " + p.descrever(b));
+            String textoDecisao = forcada
+                    ? "Escolha FORÇADA: o fragmento " + escolhido.id() + " tem só 1 face admissível (F"
+                            + face.id() + "), então ele só pode ir nela."
+                    : "Escolha LIVRE: o fragmento " + escolhido.id() + " tem o menor número de faces admissíveis ("
+                            + escolhido.facesAdmissiveis().size() + "); como há mais de uma, usamos F" + face.id() + ".";
             registrar(Passo.Tipo.RODADA, "Rodada " + rodada, List.of(
-                    "Fragmento " + escolhido.id() + " tem o menor número de faces admissíveis ("
-                            + escolhido.facesAdmissiveis().size() + ") → " + decisao + ".",
-                    "Caminho a inserir na face F" + face.id() + ": " + p.descrever(b) + " (linha grossa no desenho)."),
+                    textoDecisao,
+                    "Caminho inserido na face F" + face.id() + ": " + p.descrever(b)
+                            + " (destacado em cor no desenho). Ele divide F" + face.id()
+                            + " em duas faces novas, que aparecem no próximo passo."),
                     b, h, frs, escolhido.id(), p, false, null);
 
             List<Face> novas = h.dividirFace(face, p);
@@ -473,11 +483,11 @@ public class AlgoritmoDMP {
         if (planar) {
             interpretacao = "Cabe em CAMADA ÚNICA: trilhas sem cruzamento e sem vias.";
         } else if (etapa == Etapa.FILTRO_EULER) {
-            interpretacao = "Trilhas demais para um plano: o cruzamento é inevitável. "
-                    + "Use 2ª camada/vias (ou jumpers) ou reorganize o leiaute.";
+            interpretacao = "Há trilhas demais para um único plano: o cruzamento é inevitável. "
+                    + "Use uma segunda camada (vias ou jumpers) ou reorganize o leiaute.";
         } else {
-            interpretacao = "Passou em Euler, mas a topologia contém K5 ou K3,3: o cruzamento é inevitável. "
-                    + "Use uma via/2ª camada no trecho conflitante ou reorganize as ligações.";
+            interpretacao = "O filtro de Euler não pegou, mas a topologia contém K5 ou K3,3: o cruzamento é "
+                    + "inevitável. Use uma via ou segunda camada no trecho conflitante, ou reorganize as ligações.";
         }
 
         // Passo final para a visualização.
@@ -494,6 +504,10 @@ public class AlgoritmoDMP {
         textoFinal.add("Diagnóstico: " + (planar ? "PLANAR" : "NÃO PLANAR") + ".");
         textoFinal.add("Por quê: " + motivo);
         textoFinal.add("Na PCB: " + interpretacao);
+        if (planar && faces.size() > 1) {
+            textoFinal.add("Os números das faces não são seguidos porque cada divisão elimina a face antiga "
+                    + "e cria duas novas.");
+        }
         passos.add(new Passo(Passo.Tipo.DIAGNOSTICO, "Diagnóstico final", textoFinal, g, vh, ah, List.of(), 0, null,
                 List.copyOf(faces), false, planar));
 

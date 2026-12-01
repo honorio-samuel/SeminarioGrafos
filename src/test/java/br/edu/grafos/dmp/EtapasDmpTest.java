@@ -31,7 +31,7 @@ class EtapasDmpTest {
         ResultadoFiltro f = dmp.filtroEuler(g);
         assertFalse(f.aprovado());
         assertEquals(9, f.limite());
-        assertTrue(f.mensagem().contains("REJEITADO"));
+        assertTrue(f.mensagem().contains("Rejeitado"));
     }
 
     @Test

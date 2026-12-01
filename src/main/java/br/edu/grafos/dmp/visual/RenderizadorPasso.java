@@ -282,14 +282,19 @@ public final class RenderizadorPasso {
                 g.drawLine(cx, y - 8, cx + 16, y + 8);
                 g.drawLine(cx, y + 8, cx + 16, y - 8);
                 g.setColor(TINTA);
-                g.drawString(cruz + " cruzamento(s) de trilhas neste desenho"
+                g.drawString((cruz == 1 ? "1 cruzamento" : cruz + " cruzamentos") + " de trilhas neste desenho"
                         + (p.desenhoIngenuo() ? "" : " (o mínimo que o desenho automático achou)"), cx + 24, y + 5);
             } else {
                 g.setColor(new Color(0x15803d));
                 g.drawString("✔ nenhum cruzamento de trilhas neste desenho", cx, y + 5);
             }
         }
-        // Dica de cores
+        if (construindo) {
+            g.setFont(new Font(Font.SANS_SERIF, Font.ITALIC, 12));
+            g.setColor(new Color(0x6b7280));
+            g.drawString("A posição dos vértices é só ilustrativa; o algoritmo guarda as faces como listas de vértices.",
+                    x, y + 24);
+        }
         g.setStroke(new BasicStroke(1f));
     }
 
@@ -326,7 +331,8 @@ public final class RenderizadorPasso {
                 Fragmento f = p.fragmentos().get(i);
                 String t = "Fragmento " + f.id() + " · contatos " + p.grafo().nomesDe(f.contatos())
                         + " → faces admissíveis: " + (f.facesAdmissiveis().isEmpty() ? "NENHUMA (0)"
-                        : f.facesAdmissiveis().stream().map(fa -> "F" + fa.id()).toList())
+                        : f.facesAdmissiveis().stream().map(fa -> "F" + fa.id())
+                        .collect(java.util.stream.Collectors.joining(", ")))
                         + (f.id() == p.fragmentoEscolhido() ? "   ◀ escolhido" : "");
                 g.setColor(corFragmento(i));
                 g.fillOval(x, ly - 11, 12, 12);
